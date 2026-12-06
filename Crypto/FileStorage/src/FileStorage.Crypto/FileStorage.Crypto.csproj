@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Camellia\src\Camellia.Core\Camellia.Core.csproj" />
+    <ProjectReference Include="..\..\..\LOKI97\src\LOKI97.Core\LOKI97.Core.csproj" />
+  </ItemGroup>
+
+</Project>

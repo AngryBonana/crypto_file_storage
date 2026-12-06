@@ -55,3 +55,6 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# FileStorage server data
+Crypto/FileStorage/src/FileStorage.Server/data/

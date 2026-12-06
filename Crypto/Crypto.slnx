@@ -1,2 +1,25 @@
 <Solution>
+  <Folder Name="/Camellia/" />
+  <Folder Name="/Camellia/src/">
+    <Project Path="Camellia/src/Camellia.Core/Camellia.Core.csproj" />
+  </Folder>
+  <Folder Name="/Camellia/tests/">
+    <Project Path="Camellia/tests/Camellia.Tests/Camellia.Tests.csproj" />
+  </Folder>
+  <Folder Name="/FileStorage/" />
+  <Folder Name="/FileStorage/src/">
+    <Project Path="FileStorage/src/FileStorage.Contracts/FileStorage.Contracts.csproj" />
+    <Project Path="FileStorage/src/FileStorage.Crypto/FileStorage.Crypto.csproj" />
+    <Project Path="FileStorage/src/FileStorage.Server/FileStorage.Server.csproj" />
+  </Folder>
+  <Folder Name="/FileStorage/tests/">
+    <Project Path="FileStorage/tests/FileStorage.Crypto.Tests/FileStorage.Crypto.Tests.csproj" />
+  </Folder>
+  <Folder Name="/LOKI97/" />
+  <Folder Name="/LOKI97/src/">
+    <Project Path="LOKI97/src/LOKI97.Core/LOKI97.Core.csproj" />
+  </Folder>
+  <Folder Name="/LOKI97/tests/">
+    <Project Path="LOKI97/tests/LOKI97.Tests/LOKI97.Tests.csproj" />
+  </Folder>
 </Solution>
