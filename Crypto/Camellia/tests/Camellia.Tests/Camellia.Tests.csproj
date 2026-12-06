@@ -18,4 +18,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Camellia.Core\Camellia.Core.csproj" />
+  </ItemGroup>
+
 </Project>
