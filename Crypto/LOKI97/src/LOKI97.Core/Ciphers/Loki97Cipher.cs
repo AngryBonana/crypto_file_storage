@@ -11,21 +11,18 @@ public sealed class Loki97Cipher : ISymmetricCipher
 
     private readonly Loki97KeyScheduler _keyScheduler = new();
 
-    private ulong[] _encryptKeys = Array.Empty<ulong>();
-    private ulong[] _decryptKeys = Array.Empty<ulong>();
+    private byte[][] _encryptKeys = Array.Empty<byte[]>();
+    private byte[][] _decryptKeys = Array.Empty<byte[]>();
 
     public int BlockSizeBytes => 16;
 
     public void SetKey(byte[] key)
     {
-        byte[][] roundKeys = _keyScheduler.GenerateRoundKeys(key);
+        _encryptKeys = _keyScheduler.GenerateRoundKeys(key);
+        _decryptKeys = new byte[_encryptKeys.Length][];
 
-        _encryptKeys = new ulong[roundKeys.Length];
-        for (int i = 0; i < roundKeys.Length; i++)
-            _encryptKeys[i] = Loki97Word.Read(roundKeys[i], 0);
-
-        _decryptKeys = (ulong[])_encryptKeys.Clone();
-        Array.Reverse(_decryptKeys);
+        for (int i = 0; i < _encryptKeys.Length; i++)
+            _decryptKeys[i] = _encryptKeys[_encryptKeys.Length - 1 - i];
     }
 
     public byte[] Encrypt(byte[] block)
@@ -34,23 +31,23 @@ public sealed class Loki97Cipher : ISymmetricCipher
         EnsureKeySet();
         ValidateBlock(block);
 
-        ulong left = Loki97Word.Read(block, 0);
-        ulong right = Loki97Word.Read(block, 8);
+        byte[] left = block[0..8];
+        byte[] right = block[8..16];
 
         for (int round = 0; round < Rounds; round++)
         {
             int keyIndex = round * SubKeysPerRound;
-            ulong t = right + _encryptKeys[keyIndex];
-            ulong f = Loki97RoundFunction.F(t, _encryptKeys[keyIndex + 1]);
-            ulong nextRight = left ^ f;
+            byte[] t = Loki97Word.Add(right, _encryptKeys[keyIndex]);
+            byte[] f = Loki97RoundFunction.F(t, _encryptKeys[keyIndex + 1]);
+            byte[] nextRight = Loki97Word.Xor(left, f);
 
-            left = t + _encryptKeys[keyIndex + 2];
+            left = Loki97Word.Add(t, _encryptKeys[keyIndex + 2]);
             right = nextRight;
         }
 
         byte[] result = new byte[BlockSizeBytes];
-        Loki97Word.Write(right, result, 0);
-        Loki97Word.Write(left, result, 8);
+        Array.Copy(right, 0, result, 0, 8);
+        Array.Copy(left, 0, result, 8, 8);
         return result;
     }
 
@@ -60,23 +57,23 @@ public sealed class Loki97Cipher : ISymmetricCipher
         EnsureKeySet();
         ValidateBlock(block);
 
-        ulong left = Loki97Word.Read(block, 0);
-        ulong right = Loki97Word.Read(block, 8);
+        byte[] left = block[0..8];
+        byte[] right = block[8..16];
 
         for (int round = 0; round < Rounds; round++)
         {
             int keyIndex = round * SubKeysPerRound;
-            ulong t = right - _decryptKeys[keyIndex];
-            ulong f = Loki97RoundFunction.F(t, _decryptKeys[keyIndex + 1]);
-            ulong nextRight = left ^ f;
+            byte[] t = Loki97Word.Subtract(right, _decryptKeys[keyIndex]);
+            byte[] f = Loki97RoundFunction.F(t, _decryptKeys[keyIndex + 1]);
+            byte[] nextRight = Loki97Word.Xor(left, f);
 
-            left = t - _decryptKeys[keyIndex + 2];
+            left = Loki97Word.Subtract(t, _decryptKeys[keyIndex + 2]);
             right = nextRight;
         }
 
         byte[] result = new byte[BlockSizeBytes];
-        Loki97Word.Write(right, result, 0);
-        Loki97Word.Write(left, result, 8);
+        Array.Copy(right, 0, result, 0, 8);
+        Array.Copy(left, 0, result, 8, 8);
         return result;
     }
 

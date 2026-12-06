@@ -1,4 +1,5 @@
 using LOKI97.Core.Abstractions;
+using LOKI97.Core.BitPermutation;
 
 namespace LOKI97.Core.Rounds;
 
@@ -12,6 +13,9 @@ public sealed class Loki97RoundFunction : IRoundFunction
     private static readonly byte[] S1 = CreateSBox(S1Size, S1Polynomial);
     private static readonly byte[] S2 = CreateSBox(S2Size, S2Polynomial);
 
+    private static readonly int[] ExpansionRule = CreateExpansionRule();
+    private static readonly int[] PermutationRule = CreatePermutationRule();
+
     public byte[] Transform(byte[] block, byte[] roundKey)
     {
         ArgumentNullException.ThrowIfNull(block);
@@ -22,66 +26,101 @@ public sealed class Loki97RoundFunction : IRoundFunction
         if (roundKey.Length != 8)
             throw new ArgumentException("Длина ключа должна быть 8 байт.", nameof(roundKey));
 
-        ulong a = Loki97Word.Read(block, 0);
-        ulong b = Loki97Word.Read(roundKey, 0);
-        return Loki97Word.ToBytes(F(a, b));
+        return F(block, roundKey);
     }
 
-    public static ulong F(ulong a, ulong b)
+    public static byte[] F(byte[] a, byte[] b)
     {
         // f(A, B) = Sb(P(Sa(E(KP(A, B)))), B).
-        uint al = (uint)(a >> 32);
-        uint ar = (uint)a;
-        uint br = (uint)b;
+        byte[] d = KeyedPermutation(a, b);
+        byte[] expanded = BitPermuter.Permute(d, ExpansionRule, BitOrder.MsbFirst, 1);
+        byte[] substituted = Substitute(expanded);
+        byte[] permuted = BitPermuter.Permute(substituted, PermutationRule, BitOrder.MsbFirst, 1);
 
-        uint dl = (al & ~br) | (ar & br);
-        uint dr = (ar & ~br) | (al & br);
-        ulong d = ((ulong)dl << 32) | dr;
-
-        ulong e =
-            ((ulong)S1[(int)(((d & 0x1F) << 8) | ((d >> 56) & 0xFF))] << 56) |
-            ((ulong)S2[(int)((d >> 48) & 0x7FF)] << 48) |
-            ((ulong)S1[(int)((d >> 40) & 0x1FFF)] << 40) |
-            ((ulong)S2[(int)((d >> 32) & 0x7FF)] << 32) |
-            ((ulong)S2[(int)((d >> 24) & 0x7FF)] << 24) |
-            ((ulong)S1[(int)((d >> 16) & 0x1FFF)] << 16) |
-            ((ulong)S2[(int)((d >> 8) & 0x7FF)] << 8) |
-            S1[(int)(d & 0x1FFF)];
-
-        e = Permute(e);
-        return SubstituteWithKey(e, b);
+        return SubstituteWithKey(permuted, b);
     }
 
-    private static ulong Permute(ulong value)
+    private static byte[] KeyedPermutation(byte[] a, byte[] b)
     {
-        ulong result = 0;
+        byte[] result = new byte[Loki97Word.Size];
 
-        // P переводит входной бит i в позицию (i % 8) * 8 + 7 - i / 8.
-        for (int bit = 0; bit < 64; bit++)
+        for (int i = 0; i < 4; i++)
         {
-            if (((value >> bit) & 1) == 0)
-                continue;
-
-            int outputBit = (bit % 8) * 8 + 7 - bit / 8;
-            result |= 1UL << outputBit;
+            byte notKey = (byte)~b[i + 4];
+            result[i] = (byte)((a[i] & notKey) | (a[i + 4] & b[i + 4]));
+            result[i + 4] = (byte)((a[i + 4] & notKey) | (a[i] & b[i + 4]));
         }
 
         return result;
     }
 
-    private static ulong SubstituteWithKey(ulong e, ulong b)
+    private static byte[] Substitute(byte[] expanded)
     {
-        uint key = (uint)(b >> 32);
+        byte[] result = new byte[8];
 
-        return
-            ((ulong)S2[(int)(((e >> 56) & 0xFF) | (((key >> 29) & 0x07) << 8))] << 56) |
-            ((ulong)S2[(int)(((e >> 48) & 0xFF) | (((key >> 26) & 0x07) << 8))] << 48) |
-            ((ulong)S1[(int)(((e >> 40) & 0xFF) | (((key >> 21) & 0x1F) << 8))] << 40) |
-            ((ulong)S1[(int)(((e >> 32) & 0xFF) | (((key >> 16) & 0x1F) << 8))] << 32) |
-            ((ulong)S2[(int)(((e >> 24) & 0xFF) | (((key >> 13) & 0x07) << 8))] << 24) |
-            ((ulong)S2[(int)(((e >> 16) & 0xFF) | (((key >> 10) & 0x07) << 8))] << 16) |
-            ((ulong)S1[(int)(((e >> 8) & 0xFF) | (((key >> 5) & 0x1F) << 8))] << 8) |
-            S1[(int)((e & 0xFF) | ((key & 0x1F) << 8))];
+        result[0] = S1[Loki97Word.GetBits(expanded, 0, 13)];
+        result[1] = S2[Loki97Word.GetBits(expanded, 13, 11)];
+        result[2] = S1[Loki97Word.GetBits(expanded, 24, 13)];
+        result[3] = S2[Loki97Word.GetBits(expanded, 37, 11)];
+        result[4] = S2[Loki97Word.GetBits(expanded, 48, 11)];
+        result[5] = S1[Loki97Word.GetBits(expanded, 59, 13)];
+        result[6] = S2[Loki97Word.GetBits(expanded, 72, 11)];
+        result[7] = S1[Loki97Word.GetBits(expanded, 83, 13)];
+
+        return result;
+    }
+
+    private static byte[] SubstituteWithKey(byte[] e, byte[] b)
+    {
+        byte[] result = new byte[8];
+
+        result[0] = S2[e[0] | (Loki97Word.GetBits(b, 0, 3) << 8)];
+        result[1] = S2[e[1] | (Loki97Word.GetBits(b, 3, 3) << 8)];
+        result[2] = S1[e[2] | (Loki97Word.GetBits(b, 6, 5) << 8)];
+        result[3] = S1[e[3] | (Loki97Word.GetBits(b, 11, 5) << 8)];
+        result[4] = S2[e[4] | (Loki97Word.GetBits(b, 16, 3) << 8)];
+        result[5] = S2[e[5] | (Loki97Word.GetBits(b, 19, 3) << 8)];
+        result[6] = S1[e[6] | (Loki97Word.GetBits(b, 22, 5) << 8)];
+        result[7] = S1[e[7] | (Loki97Word.GetBits(b, 27, 5) << 8)];
+
+        return result;
+    }
+
+    private static int[] CreateExpansionRule()
+    {
+        // E-расширение: 96 бит из перекрывающихся групп D.
+        // Нумерация битов с 1, старший бит первый.
+        int[] rule = new int[96];
+        int index = 0;
+
+        AddBitRange(rule, ref index, 60, 5);
+        AddBitRange(rule, ref index, 1, 8);
+        AddBitRange(rule, ref index, 6, 11);
+        AddBitRange(rule, ref index, 12, 13);
+        AddBitRange(rule, ref index, 22, 11);
+        AddBitRange(rule, ref index, 30, 11);
+        AddBitRange(rule, ref index, 36, 13);
+        AddBitRange(rule, ref index, 46, 11);
+        AddBitRange(rule, ref index, 52, 13);
+
+        return rule;
+    }
+
+    private static int[] CreatePermutationRule()
+    {
+        // P: выходной бит q берётся из входного бита 8 * (7 - q % 8) + q / 8.
+        int[] rule = new int[64];
+
+        for (int q = 0; q < rule.Length; q++)
+            rule[q] = 8 * (7 - q % 8) + q / 8 + 1;
+
+        return rule;
+    }
+
+    private static void AddBitRange(int[] rule, ref int index, int firstBit, int count)
+    {
+        for (int i = 0; i < count; i++)
+            rule[index++] = firstBit + i;
     }
 
     private static byte[] CreateSBox(int size, int polynomial)
