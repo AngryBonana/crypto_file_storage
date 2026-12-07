@@ -325,7 +325,6 @@ public static class CryptoContainer
         }
         catch
         {
-            // Временный файл мог не создаться или уже быть удалённым.
         }
     }
 }

@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/FileStorage/" />
   <Folder Name="/FileStorage/src/">
+    <Project Path="FileStorage/src/FileStorage.Client/FileStorage.Client.csproj" />
     <Project Path="FileStorage/src/FileStorage.Contracts/FileStorage.Contracts.csproj" />
     <Project Path="FileStorage/src/FileStorage.Crypto/FileStorage.Crypto.csproj" />
     <Project Path="FileStorage/src/FileStorage.Server/FileStorage.Server.csproj" />
